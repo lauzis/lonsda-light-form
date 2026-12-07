@@ -2,6 +2,8 @@
 
 namespace LonsdaLightForm;
 
+use Lauzis\WpPackages\I18n\Language;
+
 /**
  * Puts the site into a particular language for the length of a piece of work.
  *
@@ -17,7 +19,8 @@ namespace LonsdaLightForm;
  * - The locale, for the plugin's own wording — the shipped defaults.
  * - The form content text domain, which lives in a directory of its own (see
  *   Translations) and so is not one of the domains core reloads on a switch.
- * - WPML's current language, which switch_to_locale() knows nothing about and
+ * - The translation plugin's current language (WPML or Polylang, through the
+ *   shared Language class), which switch_to_locale() knows nothing about and
  *   which decides what Strings::get() is handed back.
  *
  * Every switch has to be undone. Call restore() from a finally, so a fatal in
@@ -32,7 +35,7 @@ class Locale
      * returning to wherever the request started, or two overlapping switches
      * would leave the outer one's caller in the wrong language.
      *
-     * @var array<int, array{wpml: string, core: bool}>
+     * @var array<int, array{language: bool, core: bool}>
      */
     private static $stack = [];
 
@@ -43,7 +46,8 @@ class Locale
      * @param string $language Language code as the translation plugin reports
      *                         it, e.g. "lv" or "zh-hans". Taken from the
      *                         submission rather than cut off the locale, since
-     *                         only WPML knows what it calls its own languages.
+     *                         only the translation plugin knows what it calls its
+     *                         own languages.
      * @return bool Whether anything changed, and so whether restore() is owed.
      */
     public static function switchTo(string $locale, string $language = ''): bool
@@ -60,7 +64,7 @@ class Locale
         // their own wording translated even on a site that never downloaded the
         // WordPress translation for their language.
         $core = switch_to_locale($locale);
-        $wpml = self::switchWpml($language ?: self::code($locale));
+        $switched = Language::switch_to($language ?: self::code($locale));
 
         if (!$core) {
             // Nothing fired change_locale, so the form strings have to be
@@ -68,7 +72,7 @@ class Locale
             Translations::load($locale);
         }
 
-        self::$stack[] = ['wpml' => $wpml, 'core' => $core];
+        self::$stack[] = ['language' => $switched, 'core' => $core];
 
         return true;
     }
@@ -82,8 +86,8 @@ class Locale
 
         $frame = array_pop(self::$stack);
 
-        if ('' !== $frame['wpml']) {
-            self::switchWpml($frame['wpml']);
+        if ($frame['language']) {
+            Language::restore();
         }
 
         if ($frame['core']) {
@@ -97,38 +101,9 @@ class Locale
         Translations::load();
     }
 
-    /**
-     * Points WPML at a language.
-     *
-     * @param string $language Code as WPML reports it.
-     * @return string The language it was on, for restore() to switch back to,
-     *                or '' when WPML is not running. Recorded as a code rather
-     *                than relying on WPML's own "back to the original", which
-     *                is not the same place when one switch is nested in
-     *                another.
-     */
-    private static function switchWpml(string $language): string
-    {
-        if ('' === $language || !has_filter('wpml_current_language')) {
-            return '';
-        }
-
-        $previous = (string) apply_filters('wpml_current_language', null);
-
-        do_action('wpml_switch_language', $language);
-
-        return $previous;
-    }
-
     /** The language part of a locale: "lv_LV" becomes "lv". */
     private static function code(string $locale): string
     {
-        if (class_exists('\\Lauzis\\WpPackages\\I18n\\Language')) {
-            return \Lauzis\WpPackages\I18n\Language::normalize($locale);
-        }
-
-        $parts = preg_split('/[_-]/', $locale);
-
-        return is_array($parts) ? strtolower($parts[0]) : '';
+        return Language::normalize($locale);
     }
 }

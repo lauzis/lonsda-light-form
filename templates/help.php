@@ -407,9 +407,9 @@ $llf_settings_url    = admin_url('admin.php?page=' . LLF_SLUG . '-settings');
         <?php esc_html_e('A file has to be named for the locale WordPress serves the page in, or it is never looked for. The Translations page shows the current locale and lists what is installed, so a file that is being ignored is visible rather than mysterious.', 'lonsda-light-form'); ?>
     </p>
 
-    <h3><?php esc_html_e('If the site runs WPML', 'lonsda-light-form'); ?></h3>
+    <h3><?php esc_html_e('If the site runs WPML or Polylang', 'lonsda-light-form'); ?></h3>
     <p style="max-width:860px;">
-        <?php esc_html_e('Strings are handed to WPML String Translation when a form is saved, so a translator sees them before anyone has visited the page they are on. WPML is consulted first and these files fill in whatever it has no translation for, so the two can be used together and neither has to be turned off.', 'lonsda-light-form'); ?>
+        <?php esc_html_e('Strings are handed to WPML String Translation when a form is saved, so a translator sees them before anyone has visited the page they are on; on Polylang they are listed on its Strings translations screen, under Lonsda Light Form. The translation plugin is consulted first and these files fill in whatever it has no translation for, so the two can be used together and neither has to be turned off.', 'lonsda-light-form'); ?>
     </p>
 
     <h2><?php esc_html_e('Handling submissions', 'lonsda-light-form'); ?></h2>

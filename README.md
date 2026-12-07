@@ -61,7 +61,7 @@ site needed.
 - **Confirmation** — per-form wording in a visual editor, and whether the form is hidden once accepted.
 - **Notifications** — per-form recipients, subject and message, with any field usable as `{field_name}`.
 - **Entries** — every submission stored, listed, filterable, marked New until opened, exportable as CSV.
-- **Translations** — labels and buttons carry keys, translated in the browser or through `.po`/`.mo` files, with WPML supported directly.
+- **Translations** — labels and buttons carry keys, translated in the browser or through `.po`/`.mo` files, with WPML and Polylang supported directly.
 - **Spam** — honeypot, minimum completion time, and optional per-form reCAPTCHA v2 with a test on the settings page.
 - **Import and export** — form definitions as JSON, all or a selection.
 - **Self tests** — ten scenarios, around 145 assertions, run against the live install and cleaning up after themselves.
@@ -405,7 +405,7 @@ them out of reach of the screen where everything else is translated: a site
 could translate every label and still tell people "This field is required." in
 English, because the only route was a `.po` inside a folder WordPress replaces
 on every update. They now go through the same layer a form's own strings do —
-WPML first, then the form-content MO — keyed `general__error_required` and the
+the translation plugin first, then the form-content MO — keyed `general__error_required` and the
 like, with the English as the msgid so an untranslated one still reads as a
 sentence.
 
@@ -416,9 +416,13 @@ whoever reads it can also read a `.po`.
 
 Two routes, tried in that order.
 
-**WPML String Translation.** Strings are registered when a form is saved rather
-than when one is rendered — a translator should see a string before anyone has
-visited the page it appears on.
+**WPML String Translation or Polylang's Strings translations.** Strings are
+registered when a form is saved rather than when one is rendered — a translator
+should see a string before anyone has visited the page it appears on. Polylang
+keeps no registrations, only what is registered while its Strings screen loads,
+so on Polylang every form's strings are registered again there
+(`Strings::registerForPolylangScreen()`). Both are reached through the shared
+`Lauzis\WpPackages\I18n\Language`, never directly.
 
 **Gettext files**, for everyone else. `wp i18n make-pot` scans source and these
 strings are rows in a table, so nothing can discover them — **Lonsda Forms →
@@ -487,7 +491,7 @@ so an untranslated string falls back to the label somebody wrote rather than to
 the page in, or gettext never looks for it; the page shows the current locale
 and lists what is installed.
 
-WPML is consulted first and gettext fills in whatever it has no translation for.
+The translation plugin (WPML or Polylang) is consulted first and gettext fills in whatever it has no translation for.
 Anything else can hook `lonsda_form_string`, which receives the text, its key
 and the context.
 
@@ -852,6 +856,11 @@ small script is not worth a toolchain someone must install before changing a
 label.
 
 ## Changelog
+
+### 0.30.0
+- **Polylang, the same as WPML.** A form's wording, the auto reply's language switch and the list of languages now go through the shared `Language` class (wp-plugin-packages 1.17) instead of WPML's hooks, so they work the same with Polylang. Polylang's Strings translations screen lists every form's strings under Lonsda Light Form: Polylang forgets registrations between requests, so they are registered again when that screen loads.
+- The Tests page reports which translation plugin answered and what it said, not only WPML's.
+- Unit tests (`composer test`), run with the shared package's fake WPML, fake Polylang and neither (`LANG_BACKEND=wpml|polylang|none vendor/bin/phpunit` runs one).
 
 ### 0.29.1
 - Added a **Send a test message** button beside the Slack webhook field. It posts to whatever is in the field, saved or not, waits for Slack's answer and reports it — log traffic is fire-and-forget, so a webhook Slack rejects otherwise fails silently.

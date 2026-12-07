@@ -49,7 +49,7 @@ $llf_base      = admin_url('admin.php?page=' . LLF_SLUG . '-translations');
         ?>
     </p>
     <p class="description" style="max-width:840px;">
-        <?php esc_html_e('If WPML is running, its String Translation is used first and these files fill in anything it has no translation for.', 'lonsda-light-form'); ?>
+        <?php esc_html_e('If WPML or Polylang is running, its string translation is used first and these files fill in anything it has no translation for.', 'lonsda-light-form'); ?>
     </p>
 
     <h2><?php esc_html_e('Translate', 'lonsda-light-form'); ?></h2>

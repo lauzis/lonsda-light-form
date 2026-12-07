@@ -2,6 +2,8 @@
 
 namespace LonsdaLightForm;
 
+use Lauzis\WpPackages\I18n\Language;
+
 /**
  * Translates a form's own wording — labels, placeholders, the submit button.
  *
@@ -9,14 +11,15 @@ namespace LonsdaLightForm;
  * them. Each carries a translation key instead, and this decides what that key
  * means.
  *
- * Two sources, tried in order. WPML first, because a site running it manages
+ * Two sources, tried in order. The translation plugin first (WPML or Polylang,
+ * through the shared Language class), because a site running one manages
  * strings in its editor and expects that to win. Then gettext, against MO files
  * in wp-content/languages/ — see Translations — which is what a site without
- * WPML uses. Anything else hooks the filter.
+ * one uses. Anything else hooks the filter.
  */
 class Strings
 {
-    /** Context WPML groups these strings under. */
+    /** Context (WPML) or group (Polylang) these strings are listed under. */
     public const CONTEXT = 'Lonsda Light Form';
 
     /**
@@ -39,17 +42,18 @@ class Strings
             return $text;
         }
 
-        // WPML returns the original untouched when the string is unregistered
-        // or has no translation in the current language, so this is safe to
-        // call whether or not anyone has translated anything yet — and a result
-        // that differs from the original is the only reliable sign it had one.
-        $translated = (string) apply_filters('wpml_translate_single_string', $text, self::CONTEXT, $key);
+        // WPML and Polylang return the original untouched when the string is
+        // unregistered or has no translation in the current language, so this
+        // is safe to call whether or not anyone has translated anything yet —
+        // and a result that differs from the original is the only reliable
+        // sign it had one.
+        $translated = Language::translate_string($text, self::CONTEXT, $key);
 
         if ($translated === $text) {
-            // Nothing from WPML, so try the gettext files. Both are offered
-            // because a site has one or the other far more often than both:
-            // WPML sites translate in its editor, everyone else wants a .po
-            // they can open in Poedit.
+            // Nothing from the translation plugin, so try the gettext files.
+            // Both are offered because a site has one or the other far more
+            // often than both: WPML and Polylang sites translate in their
+            // editor, everyone else wants a .po they can open in Poedit.
             $translated = translate_with_gettext_context($text, $key, Translations::DOMAIN);
         }
 
@@ -140,8 +144,8 @@ class Strings
      * a form's wording is translated. A site that had translated every label
      * still told people "This field is required." in English.
      *
-     * So these go through the same layer as a form's own strings: WPML first,
-     * then the form-content MO. The English here is the msgid, exactly as a
+     * So these go through the same layer as a form's own strings: the
+     * translation plugin (WPML, Polylang) first, then the form-content MO. The English here is the msgid, exactly as a
      * typed-in label is, so an untranslated string still reads as a sentence.
      *
      * Deliberately only what a visitor can see. Admin wording is translated the
@@ -313,6 +317,31 @@ class Strings
             return;
         }
 
-        do_action('wpml_register_single_string', self::CONTEXT, $key, $text);
+        Language::register_string(self::CONTEXT, $key, $text);
+    }
+
+    /**
+     * Registers every form's strings again, for Polylang's Strings screen.
+     *
+     * WPML keeps what register() gave it when a form was saved. Polylang
+     * keeps nothing: its Strings screen lists only what was registered while
+     * that screen loads, so there, and only there, every form is registered.
+     * Hooked on admin_init.
+     */
+    public static function registerForPolylangScreen(): void
+    {
+        if ('polylang' !== Language::source() || 'mlang_strings' !== ($_GET['page'] ?? '')) {
+            return;
+        }
+
+        global $wpdb;
+
+        $rows = $wpdb->get_results('SELECT title, settings FROM ' . Migrations::tableName(), ARRAY_A);
+
+        foreach ((array) $rows as $row) {
+            $settings = json_decode((string) ($row['settings'] ?? ''), true);
+
+            self::register(is_array($settings) ? $settings : [], (string) ($row['title'] ?? ''));
+        }
     }
 }

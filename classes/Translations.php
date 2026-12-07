@@ -2,6 +2,8 @@
 
 namespace LonsdaLightForm;
 
+use Lauzis\WpPackages\I18n\Language;
+
 /**
  * Gettext translations for wording that lives in the database.
  *
@@ -587,36 +589,25 @@ class Translations
     }
 
     /**
-     * Languages as reported by WPML or Polylang.
+     * Languages as reported by WPML or Polylang, through the shared Language
+     * class.
      *
      * @return array<string, string> Locale => label.
      */
     private static function fromTranslationPlugin(): array
     {
-        $locales = [];
-        $active  = apply_filters('wpml_active_languages', null);
-
-        if (is_array($active)) {
-            foreach ($active as $language) {
-                if (empty($language['default_locale'])) {
-                    continue;
-                }
-
-                $locale             = (string) $language['default_locale'];
-                $name               = (string) ($language['translated_name'] ?? $language['english_name'] ?? $locale);
-                $locales[$locale]   = $name . ' (' . $locale . ')';
-            }
+        if (!in_array(Language::source(), ['wpml', 'polylang'], true)) {
+            return [];
         }
 
-        if (!$locales && function_exists('pll_languages_list')) {
-            $names   = (array) pll_languages_list(['fields' => 'name']);
-            $codes   = (array) pll_languages_list(['fields' => 'locale']);
+        $locales = [];
 
-            foreach ($codes as $i => $locale) {
-                $locales[(string) $locale] = isset($names[$i])
-                    ? $names[$i] . ' (' . $locale . ')'
-                    : (string) $locale;
+        foreach (Language::languages() as $language) {
+            if ('' === $language['locale']) {
+                continue;
             }
+
+            $locales[$language['locale']] = $language['name'] . ' (' . $language['locale'] . ')';
         }
 
         return $locales;

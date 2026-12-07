@@ -2,6 +2,8 @@
 
 namespace LonsdaLightForm;
 
+use Lauzis\WpPackages\I18n\Language;
+
 /**
  * Self tests, run against the site they are installed on.
  *
@@ -77,9 +79,9 @@ class Tests
      */
     private static function lookup(string $text, string $key, string $locale): array
     {
-        $wpml = has_filter('wpml_translate_single_string')
-            ? (string) apply_filters('wpml_translate_single_string', $text, Strings::CONTEXT, $key)
-            : '(no wpml)';
+        $plugin = in_array(Language::source(), ['wpml', 'polylang'], true)
+            ? Language::translate_string($text, Strings::CONTEXT, $key)
+            : '(no translation plugin)';
 
         return [
             'key'            => $key,
@@ -88,12 +90,13 @@ class Tests
             'file'           => is_readable(Translations::path($locale)) ? 'present' : 'missing',
             'key in file'    => isset(Translations::existing($locale)[$key]) ? 'yes' : 'no',
             'key collected'  => isset(Translations::strings()[$key]) ? 'yes' : 'no',
-            // The two halves of Strings::get(), separately: WPML is asked first
-            // and its answer wins whenever it differs from the original, so a
-            // WPML that returns something subtly different — a dash, a space —
-            // stops the file ever being consulted.
-            'wpml says'      => $wpml,
-            'wpml differs'   => '(no wpml)' === $wpml ? 'n/a' : ($wpml === $text ? 'no' : 'YES'),
+            // The two halves of Strings::get(), separately: the translation
+            // plugin is asked first and its answer wins whenever it differs
+            // from the original, so one that returns something subtly
+            // different — a dash, a space — stops the file ever being consulted.
+            'translation plugin'         => Language::source(),
+            'translation plugin says'    => $plugin,
+            'translation plugin differs' => '(no translation plugin)' === $plugin ? 'n/a' : ($plugin === $text ? 'no' : 'YES'),
             'gettext says'   => translate_with_gettext_context($text, $key, Translations::DOMAIN),
             'Strings::get'   => Strings::get($text, $key),
         ];

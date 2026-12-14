@@ -857,6 +857,10 @@ label.
 
 ## Changelog
 
+### 0.31.0
+- **Bulk delete** on the Entries page: a checkbox on every row, one in the header for the whole page, and a **Delete selected** button above and below the list (it asks first, and stays off until a row is ticked).
+- The list shows the submitter's **IP address** in its own column, sortable, instead of only inside an opened entry.
+
 ### 0.30.0
 - **Polylang, the same as WPML.** A form's wording, the auto reply's language switch and the list of languages now go through the shared `Language` class (wp-plugin-packages 1.17) instead of WPML's hooks, so they work the same with Polylang. Polylang's Strings translations screen lists every form's strings under Lonsda Light Form: Polylang forgets registrations between requests, so they are registered again when that screen loads.
 - The Tests page reports which translation plugin answered and what it said, not only WPML's.

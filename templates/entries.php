@@ -98,6 +98,19 @@ $llf_column = static function (string $column, string $label, string $width = ''
         <div class="notice notice-success is-dismissible"><p><?php esc_html_e('Entry deleted.', 'lonsda-light-form'); ?></p></div>
     <?php endif; ?>
 
+    <?php if (isset($_GET['llf_deleted'])) : ?>
+        <div class="notice notice-success is-dismissible"><p>
+            <?php
+            $llf_deleted = (int) $_GET['llf_deleted'];
+            printf(
+                /* translators: %d: number of deleted entries */
+                esc_html(_n('%d entry deleted.', '%d entries deleted.', $llf_deleted, 'lonsda-light-form')),
+                $llf_deleted
+            );
+            ?>
+        </p></div>
+    <?php endif; ?>
+
     <?php if ($llf_forms) : ?>
         <form method="get" style="margin:12px 0;">
             <input type="hidden" name="page" value="<?php echo esc_attr(LLF_SLUG . '-entries'); ?>">
@@ -159,9 +172,35 @@ $llf_column = static function (string $column, string $label, string $width = ''
             ?>
         </p>
 
+        <?php // Posted back to this page; Admin::handleEntryActions() deletes the ticked rows. ?>
+        <form method="post" action="<?php echo esc_url(add_query_arg($llf_keep, $llf_base)); ?>" class="llf-entries-form">
+        <?php wp_nonce_field('llf-entries'); ?>
+        <input type="hidden" name="llf_action" value="bulk_delete">
+
+        <?php
+        // Built twice, above and below the table, as WordPress's own lists.
+        $llf_bulk = static function (string $which): void {
+            ?>
+            <div class="tablenav <?php echo esc_attr($which); ?>">
+                <div class="alignleft actions bulkactions">
+                    <button type="submit" class="button action llf-bulk-delete" disabled
+                            onclick="return confirm('<?php echo esc_js(__('Delete the selected entries? This cannot be undone.', 'lonsda-light-form')); ?>');">
+                        <?php esc_html_e('Delete selected', 'lonsda-light-form'); ?>
+                    </button>
+                </div>
+                <br class="clear">
+            </div>
+            <?php
+        };
+        $llf_bulk('top');
+        ?>
+
         <table class="wp-list-table widefat fixed striped">
             <thead>
                 <tr>
+                    <td class="manage-column column-cb check-column">
+                        <input type="checkbox" class="llf-check-all" aria-label="<?php esc_attr_e('Select all', 'lonsda-light-form'); ?>">
+                    </td>
                     <?php
                     // Summary is not sortable: it is assembled from the stored
                     // answers at render time and does not exist as a column.
@@ -170,6 +209,7 @@ $llf_column = static function (string $column, string $label, string $width = ''
                     echo $llf_column('form_title', __('Form', 'lonsda-light-form'), '20%');
                     echo $llf_column('language', __('Language', 'lonsda-light-form'), '90px');
                     echo $llf_column('submitted_at', __('Submitted (UTC)', 'lonsda-light-form'), '150px');
+                    echo $llf_column('ip', __('IP address', 'lonsda-light-form'), '130px');
                     ?>
                     <th><?php esc_html_e('Summary', 'lonsda-light-form'); ?></th>
                     <th style="width:150px;"></th>
@@ -201,6 +241,10 @@ $llf_column = static function (string $column, string $label, string $width = ''
                     $llf_is_new  = Entries::STATUS_NEW === $llf_entry['status'];
                     ?>
                     <tr<?php echo $llf_is_new ? ' class="llf-entry--new"' : ''; ?>>
+                        <th scope="row" class="check-column">
+                            <input type="checkbox" name="llf_entries[]" class="llf-check" value="<?php echo esc_attr((string) $llf_entry['id']); ?>"
+                                   aria-label="<?php echo esc_attr(sprintf(/* translators: %d: entry id */ __('Select entry %d', 'lonsda-light-form'), $llf_entry['id'])); ?>">
+                        </th>
                         <td><?php echo esc_html((string) $llf_entry['id']); ?></td>
                         <td>
                             <?php if ($llf_is_new) : ?>
@@ -222,6 +266,13 @@ $llf_column = static function (string $column, string $label, string $width = ''
                             <?php endif; ?>
                         </td>
                         <td><code><?php echo esc_html($llf_entry['submitted_at']); ?></code></td>
+                        <td>
+                            <?php if ('' === $llf_entry['ip']) : ?>
+                                <span style="color:#999;">&mdash;</span>
+                            <?php else : ?>
+                                <code><?php echo esc_html($llf_entry['ip']); ?></code>
+                            <?php endif; ?>
+                        </td>
                         <td><?php echo esc_html(wp_trim_words(implode(' · ', $llf_summary), 18)); ?></td>
                         <td>
                             <a class="button button-small"
@@ -244,7 +295,7 @@ $llf_column = static function (string $column, string $label, string $width = ''
                     </tr>
                     <?php if ($llf_is_open) : ?>
                         <tr>
-                            <td colspan="7" style="background:#fbfbfb;">
+                            <td colspan="9" style="background:#fbfbfb;">
                                 <table class="widefat striped" style="margin:8px 0;">
                                     <tbody>
                                         <?php foreach ($llf_entry['fields'] as $llf_field) : ?>
@@ -298,6 +349,35 @@ $llf_column = static function (string $column, string $label, string $width = ''
                 <?php endforeach; ?>
             </tbody>
         </table>
+
+        <?php $llf_bulk('bottom'); ?>
+        </form>
+
+        <script>
+            // The button is live only with a row ticked; the header box ticks the page.
+            (function () {
+                var form = document.querySelector('.llf-entries-form');
+                if (!form) { return; }
+                var all = form.querySelector('.llf-check-all');
+                var boxes = form.querySelectorAll('.llf-check');
+                var buttons = form.querySelectorAll('.llf-bulk-delete');
+                function update() {
+                    var n = form.querySelectorAll('.llf-check:checked').length;
+                    buttons.forEach(function (b) { b.disabled = n === 0; });
+                    all.checked = n > 0 && n === boxes.length;
+                    all.indeterminate = n > 0 && n < boxes.length;
+                }
+                all.addEventListener('change', function () {
+                    boxes.forEach(function (b) { b.checked = all.checked; });
+                    update();
+                });
+                boxes.forEach(function (b) { b.addEventListener('change', update); });
+                // WordPress's own list script ticks rows (shift-click, the header
+                // box) without a change event: look again after every click.
+                form.addEventListener('click', function () { setTimeout(update, 0); });
+                update();
+            })();
+        </script>
 
         <?php if ($llf_pages > 1) : ?>
             <div class="tablenav"><div class="tablenav-pages">

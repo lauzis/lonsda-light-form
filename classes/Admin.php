@@ -177,10 +177,13 @@ class Admin
         exit;
     }
 
-    /** Handles the entries CSV download and entry deletion. */
+    /**
+     * Handles the entries CSV download, entry deletion and the bulk delete
+     * (posted by the list's form, so the action comes in $_POST).
+     */
     public static function handleEntryActions(): void
     {
-        if (!isset($_GET['page'], $_GET['llf_action']) || LLF_SLUG . '-entries' !== $_GET['page']) {
+        if (!isset($_GET['page'], $_REQUEST['llf_action']) || LLF_SLUG . '-entries' !== $_GET['page']) {
             return;
         }
 
@@ -190,7 +193,7 @@ class Admin
 
         check_admin_referer('llf-entries');
 
-        $action  = sanitize_key(wp_unslash($_GET['llf_action']));
+        $action  = sanitize_key(wp_unslash($_REQUEST['llf_action']));
         $form_id = isset($_GET['llf_form']) ? (int) $_GET['llf_form'] : 0;
 
         if ('csv' === $action) {
@@ -208,6 +211,24 @@ class Admin
         $status   = isset($_GET['llf_status']) ? sanitize_key(wp_unslash($_GET['llf_status'])) : '';
         $language = isset($_GET['llf_language']) ? sanitize_text_field(wp_unslash($_GET['llf_language'])) : '';
         $entry  = isset($_GET['llf_entry']) ? (int) $_GET['llf_entry'] : 0;
+
+        if ('bulk_delete' === $action) {
+            $ids     = isset($_POST['llf_entries']) ? array_map('intval', (array) wp_unslash($_POST['llf_entries'])) : [];
+            $deleted = \LonsdaLightForm\Entries::deleteMany($ids);
+
+            wp_safe_redirect(
+                add_query_arg(
+                    [
+                        'llf_deleted'  => $deleted,
+                        'llf_form'     => $form_id,
+                        'llf_status'   => $status,
+                        'llf_language' => $language,
+                    ],
+                    admin_url('admin.php?page=' . LLF_SLUG . '-entries')
+                )
+            );
+            exit;
+        }
 
         if ('delete' === $action || 'unread' === $action) {
             if ('delete' === $action) {

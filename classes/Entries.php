@@ -98,7 +98,7 @@ class Entries
      * it cannot be passed through prepare() — it has to be a name this code
      * chose rather than one the request supplied.
      */
-    public const SORTABLE = ['id', 'form_title', 'language', 'status', 'submitted_at'];
+    public const SORTABLE = ['id', 'form_title', 'language', 'status', 'submitted_at', 'ip'];
 
     /**
      * A page of entries, newest first unless asked otherwise.
@@ -336,6 +336,32 @@ class Entries
 
         if ($deleted) {
             Logs::add('entry', 'Entry deleted.', ['entry' => $id]);
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * Removes several entries at once (the list's bulk action).
+     *
+     * @param int[] $ids
+     * @return int How many went.
+     */
+    public static function deleteMany(array $ids): int
+    {
+        global $wpdb;
+
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return 0;
+        }
+
+        $table        = Migrations::entriesTableName();
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+        $deleted      = (int) $wpdb->query($wpdb->prepare("DELETE FROM {$table} WHERE id IN ({$placeholders})", $ids));
+
+        if ($deleted) {
+            Logs::add('entry', 'Entries deleted.', ['entries' => $ids, 'count' => $deleted]);
         }
 
         return $deleted;
